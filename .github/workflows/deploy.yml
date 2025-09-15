@@ -1,24 +1,39 @@
-name: Deploy plugin to server
+name: Deploy to server on push to main
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ main ]
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Deploy via rsync over SSH
-        uses: burnett01/rsync-deployments@6.0.0
+      - name: Deploy via SSH
+        uses: appleboy/ssh-action@v1.0.3
         with:
-          switches: -avz --delete
-          path: ./
-          remote_path: ${{ secrets.SSH_PATH }}
-          remote_host: ${{ secrets.SSH_HOST }}
-          remote_user: ${{ secrets.SSH_USER }}
-          remote_key: ${{ secrets.SSH_KEY }}
-          remote_port: ${{ secrets.SSH_PORT }}
+          host: ${{ secrets.SERVER_HOST }}
+          port: ${{ secrets.SERVER_PORT }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          script: |
+            set -euo pipefail
+            REPO="/home/eureka/public_html/wp-content/plugins/awesome-support-guest-tickets"
+
+            # Ensure the repo exists
+            if [ ! -d "$REPO/.git" ]; then
+              mkdir -p "$REPO"
+              git clone git@github.com:7336jeremy/awesome-support-guest-tickets.git "$REPO"
+            fi
+
+            # Force the correct remote URL (in case it was wrong before)
+            git -C "$REPO" remote set-url origin git@github.com:7336jeremy/awesome-support-guest-tickets.git
+
+            # Make sure git uses the deploy key that’s on the server
+            git -C "$REPO" config core.sshCommand "ssh -i ~/.ssh/id_ed25519_deploy_asr -o IdentitiesOnly=yes"
+
+            # Update to the latest main
+            git -C "$REPO" fetch --all --prune
+            git -C "$REPO" reset --hard origin/main
+
+            # Show the commit that’s now live
+            git -C "$REPO" log --oneline -1
