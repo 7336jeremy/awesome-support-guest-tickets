@@ -8,32 +8,19 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
-      - name: Deploy via SSH
+      - name: SSH and deploy
         uses: appleboy/ssh-action@v1.0.3
         with:
-          host: ${{ secrets.SERVER_HOST }}
-          port: ${{ secrets.SERVER_PORT }}
-          username: ${{ secrets.SERVER_USER }}
+          host: 103.227.176.9
+          port: 7822
+          username: eureka
           key: ${{ secrets.SERVER_SSH_KEY }}
           script: |
             set -euo pipefail
             REPO="/home/eureka/public_html/wp-content/plugins/awesome-support-guest-tickets"
-
-            # Ensure the repo exists
-            if [ ! -d "$REPO/.git" ]; then
-              mkdir -p "$REPO"
-              git clone git@github.com:7336jeremy/awesome-support-guest-tickets.git "$REPO"
-            fi
-
-            # Force the correct remote URL (in case it was wrong before)
-            git -C "$REPO" remote set-url origin git@github.com:7336jeremy/awesome-support-guest-tickets.git
-
-            # Make sure git uses the deploy key that’s on the server
+            # make sure pulls from GitHub use your deploy key
             git -C "$REPO" config core.sshCommand "ssh -i ~/.ssh/id_ed25519_deploy_asr -o IdentitiesOnly=yes"
-
-            # Update to the latest main
+            git -C "$REPO" remote set-url origin git@github.com:7336jeremy/awesome-support-guest-tickets.git
             git -C "$REPO" fetch --all --prune
             git -C "$REPO" reset --hard origin/main
-
-            # Show the commit that’s now live
             git -C "$REPO" log --oneline -1
